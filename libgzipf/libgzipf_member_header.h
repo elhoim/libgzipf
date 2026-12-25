@@ -84,6 +84,11 @@ int libgzipf_member_header_read_comments(
      libbfio_handle_t *file_io_handle,
      libcerror_error_t **error );
 
+int libgzipf_member_header_read_extra_fields(
+     libgzipf_member_header_t *member_header,
+     libbfio_handle_t *file_io_handle,
+     libcerror_error_t **error );
+
 int libgzipf_member_header_read_name(
      libgzipf_member_header_t *member_header,
      libbfio_handle_t *file_io_handle,
