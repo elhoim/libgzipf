@@ -2014,9 +2014,14 @@ int libgzipf_internal_file_read_deflate_stream(
 		internal_file->compressed_segments_offset += compressed_block_size;
 		internal_file->uncompressed_segments_size += uncompressed_block_size;
 
+		/* Note that without zlib only the first segment of a member can be decompressed, hence do not
+		 * use more segments than needed
+		 */
 		if( ( segment_descriptor->uncompressed_data_size > 0 )
 		 && ( ( segment_descriptor->compressed_data_size >= LIBGZIPF_COMPRESSED_SEGMENT_SIZE )
+#if ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL )
 		  ||  ( segment_descriptor->uncompressed_data_size >= LIBGZIPF_UNCOMPRESSED_SEGMENT_SIZE )
+#endif
 		  ||  ( is_last_block != 0 )
 		  ||  ( member_descriptor->decompression_error != 0 ) ) )
 		{
