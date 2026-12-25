@@ -163,7 +163,7 @@ int libgzipf_member_header_read_data(
      libcerror_error_t **error )
 {
 	static char *function   = "libgzipf_member_header_read_data";
-	uint8_t supported_flags = 0x09;
+	uint8_t supported_flags = 0x0f;
 
 	if( member_header == NULL )
 	{
@@ -518,6 +518,79 @@ on_error:
 	return( -1 );
 }
 
+/* Reads (skips) the extra fields
+ * Returns 1 if successful or -1 on error
+ */
+int libgzipf_member_header_read_extra_fields(
+     libgzipf_member_header_t *member_header,
+     libbfio_handle_t *file_io_handle,
+     libcerror_error_t **error )
+{
+	uint8_t extra_fields_size_data[ 2 ];
+
+	static char *function      = "libgzipf_member_header_read_extra_fields";
+	ssize_t read_count         = 0;
+	uint16_t extra_fields_size = 0;
+
+	if( member_header == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid member header.",
+		 function );
+
+		return( -1 );
+	}
+	read_count = libbfio_handle_read_buffer(
+	              file_io_handle,
+	              extra_fields_size_data,
+	              2,
+	              error );
+
+	if( read_count != (ssize_t) 2 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_READ_FAILED,
+		 "%s: unable to read extra fields size.",
+		 function );
+
+		return( -1 );
+	}
+	byte_stream_copy_to_uint16_little_endian(
+	 extra_fields_size_data,
+	 extra_fields_size );
+
+#if defined( HAVE_DEBUG_OUTPUT )
+	if( libcnotify_verbose != 0 )
+	{
+		libcnotify_printf(
+		 "%s: extra fields size\t\t\t: %" PRIu16 "\n",
+		 function,
+		 extra_fields_size );
+	}
+#endif
+	if( libbfio_handle_seek_offset(
+	     file_io_handle,
+	     (off64_t) extra_fields_size,
+	     SEEK_CUR,
+	     error ) == -1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_SEEK_FAILED,
+		 "%s: unable to seek end of extra fields.",
+		 function );
+
+		return( -1 );
+	}
+	return( 1 );
+}
+
 /* Reads the name
  * Returns 1 if successful or -1 on error
  */
@@ -808,8 +881,20 @@ int libgzipf_member_header_read_file_io_handle(
 	}
 	if( ( member_header->flags & 0x04 ) != 0 )
 	{
-		/* TODO read 4 bytes and skip extra fields size
-		 */
+		if( libgzipf_member_header_read_extra_fields(
+		     member_header,
+		     file_io_handle,
+		     error ) != 1 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_IO,
+			 LIBCERROR_IO_ERROR_READ_FAILED,
+			 "%s: unable to read extra fields.",
+			 function );
+
+			goto on_error;
+		}
 	}
 	if( ( member_header->flags & 0x08 ) != 0 )
 	{
@@ -847,8 +932,23 @@ int libgzipf_member_header_read_file_io_handle(
 	}
 	if( ( member_header->flags & 0x02 ) != 0 )
 	{
-		/* TODO read and check checksum
+		/* TODO check checksum
 		 */
+		if( libbfio_handle_seek_offset(
+		     file_io_handle,
+		     2,
+		     SEEK_CUR,
+		     error ) == -1 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_IO,
+			 LIBCERROR_IO_ERROR_SEEK_FAILED,
+			 "%s: unable to seek end of checksum.",
+			 function );
+
+			goto on_error;
+		}
 	}
 	return( 1 );
 
