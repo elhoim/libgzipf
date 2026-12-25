@@ -2001,6 +2001,7 @@ int libgzipf_internal_file_read_deflate_stream(
 
 		if( ( segment_descriptor->uncompressed_data_size > 0 )
 		 && ( ( segment_descriptor->compressed_data_size >= LIBGZIPF_COMPRESSED_SEGMENT_SIZE )
+		  ||  ( segment_descriptor->uncompressed_data_size >= LIBGZIPF_UNCOMPRESSED_SEGMENT_SIZE )
 		  ||  ( is_last_block != 0 )
 		  ||  ( member_descriptor->decompression_error != 0 ) ) )
 		{
