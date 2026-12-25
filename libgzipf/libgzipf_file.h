@@ -227,7 +227,6 @@ int libgzipf_internal_file_read_deflate_stream(
      libgzipf_internal_file_t *internal_file,
      libbfio_handle_t *file_io_handle,
      libgzipf_member_descriptor_t *member_descriptor,
-     off64_t offset,
      libcerror_error_t **error );
 
 int libgzipf_internal_file_read_member_header(
