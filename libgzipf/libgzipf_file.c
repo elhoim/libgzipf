@@ -1579,6 +1579,33 @@ int libgzipf_internal_file_read_deflate_block(
 	    && ( safe_is_last_block == 0 )
 	    && ( safe_decompression_error == 0 ) )
 	{
+		/* Note that the size of a compressed block is not limited, hence read more data when needed
+		 */
+		if( internal_file->zlib_stream.avail_in == 0 )
+		{
+			read_count = libbfio_handle_read_buffer_at_offset(
+			              file_io_handle,
+			              internal_file->compressed_data,
+			              LIBGZIPF_MAXIMUM_DEFLATE_BLOCK_SIZE,
+			              file_offset + (off64_t) safe_compressed_block_size,
+			              error );
+
+			if( read_count < 0 )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_IO,
+				 LIBCERROR_IO_ERROR_READ_FAILED,
+				 "%s: unable to read compressed data at offset: %" PRIi64 " (0x%08" PRIx64 ").",
+				 function,
+				 file_offset + (off64_t) safe_compressed_block_size,
+				 file_offset + (off64_t) safe_compressed_block_size );
+
+				return( -1 );
+			}
+			internal_file->zlib_stream.next_in  = (Bytef *) internal_file->compressed_data;
+			internal_file->zlib_stream.avail_in = (uInt) read_count;
+		}
 		last_compressed_block_size = safe_compressed_block_size;
 
 		safe_compressed_block_size   += (size_t) internal_file->zlib_stream.avail_in;
