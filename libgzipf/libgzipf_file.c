@@ -1822,7 +1822,6 @@ int libgzipf_internal_file_read_deflate_stream(
      libgzipf_internal_file_t *internal_file,
      libbfio_handle_t *file_io_handle,
      libgzipf_member_descriptor_t *member_descriptor,
-     off64_t offset,
      libcerror_error_t **error )
 {
 #if ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL )
@@ -1925,6 +1924,22 @@ int libgzipf_internal_file_read_deflate_stream(
 			}
 			segment_descriptor->compressed_data_offset = internal_file->compressed_segments_offset;
 
+			/* The index of the segment descriptor in the array that is shared by all members
+			 */
+			if( libcdata_array_get_number_of_entries(
+			     internal_file->segment_descriptors_array,
+			     &segment_descriptor_index,
+			     error ) != 1 )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
+				 "%s: unable to retrieve number of segment descriptors.",
+				 function );
+
+				goto on_error;
+			}
 #if ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL )
 			safe_distance_data_size = (uInt) LIBGZIPF_MAXIMUM_DEFLATE_DISTANCE;
 
@@ -2047,16 +2062,9 @@ int libgzipf_internal_file_read_deflate_stream(
 				goto on_error;
 			}
 			segment_descriptor = NULL;
-
-			segment_descriptor_index++;
 		}
 		if( ( is_last_block != 0 )
 		 || ( member_descriptor->decompression_error != 0 ) )
-		{
-			break;
-		}
-		if( ( offset >= 0 )
-		 && ( (size64_t) offset > internal_file->uncompressed_segments_size ) )
 		{
 			break;
 		}
@@ -2091,7 +2099,7 @@ int libgzipf_internal_file_read_deflate_stream(
 			if( libfdata_list_append_element_with_mapped_size(
 			     internal_file->compressed_segments_list,
 			     &element_index,
-			     0,
+			     segment_descriptor_index,
 			     segment_descriptor->compressed_data_offset,
 			     segment_descriptor->compressed_data_size,
 			     0,
@@ -2527,7 +2535,6 @@ int libgzipf_internal_file_read_members(
 		     internal_file,
 		     file_io_handle,
 		     internal_file->member_descriptor,
-		     offset,
 		     error ) != 1 )
 		{
 			libcerror_error_set(
