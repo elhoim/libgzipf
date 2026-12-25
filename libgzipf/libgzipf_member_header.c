@@ -392,10 +392,21 @@ int libgzipf_member_header_read_comments(
 
 			goto on_error;
 		}
+		if( read_count == 0 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_MISSING,
+			 "%s: missing end of string.",
+			 function );
+
+			goto on_error;
+		}
 		read_size += (size_t) read_count;
 
 		for( string_data_offset = 0;
-		     string_data_offset < 64;
+		     string_data_offset < (size_t) read_count;
 		     string_data_offset++ )
 		{
 			string_size++;
@@ -588,10 +599,21 @@ int libgzipf_member_header_read_name(
 
 			goto on_error;
 		}
+		if( read_count == 0 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_MISSING,
+			 "%s: missing end of string.",
+			 function );
+
+			goto on_error;
+		}
 		read_size += (size_t) read_count;
 
 		for( string_data_offset = 0;
-		     string_data_offset < 64;
+		     string_data_offset < (size_t) read_count;
 		     string_data_offset++ )
 		{
 			string_size++;

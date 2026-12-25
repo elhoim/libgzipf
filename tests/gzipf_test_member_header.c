@@ -687,6 +687,67 @@ int gzipf_test_member_header_read_name(
 	 "error",
 	 error );
 
+	/* Test with data that ends before the end of string
+	 */
+	result = libgzipf_member_header_free(
+	          &member_header,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_member_header_initialize(
+	          &member_header,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = gzipf_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = gzipf_test_open_file_io_handle(
+	          &file_io_handle,
+	          long_name_data,
+	          2,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_member_header_read_name(
+	          member_header,
+	          file_io_handle,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "member_header->name",
+	 member_header->name );
+
 	/* Clean up
 	 */
 	result = gzipf_test_close_file_io_handle(
@@ -912,6 +973,67 @@ int gzipf_test_member_header_read_comments(
 	GZIPF_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	/* Test with data that ends before the end of string
+	 */
+	result = libgzipf_member_header_free(
+	          &member_header,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_member_header_initialize(
+	          &member_header,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = gzipf_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = gzipf_test_open_file_io_handle(
+	          &file_io_handle,
+	          long_comments_data,
+	          2,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_member_header_read_comments(
+	          member_header,
+	          file_io_handle,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "member_header->comments",
+	 member_header->comments );
 
 	/* Clean up
 	 */
