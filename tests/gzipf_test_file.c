@@ -20,6 +20,7 @@
  */
 
 #include <common.h>
+#include <byte_stream.h>
 #include <file_stream.h>
 #include <memory.h>
 #include <narrow_string.h>
@@ -45,6 +46,7 @@
 #include "gzipf_test_macros.h"
 #include "gzipf_test_memory.h"
 
+#include "../libgzipf/libgzipf_checksum.h"
 #include "../libgzipf/libgzipf_file.h"
 
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER ) && SIZEOF_WCHAR_T != 2 && SIZEOF_WCHAR_T != 4
@@ -3541,6 +3543,224 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 
+#if ( defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) ) && ( ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL ) )
+
+/* Tests reading a deflate block of which the compressed data is larger than 64 KiB
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_file_read_large_deflate_block(
+     void )
+{
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libgzipf_file_t *file            = NULL;
+	uint8_t *buffer                  = NULL;
+	uint8_t *data                    = NULL;
+	size_t data_offset               = 0;
+	size_t data_size                 = 0;
+	ssize_t read_count               = 0;
+	uint32_t checksum                = 0;
+	int result                       = 0;
+
+	/* Create a member with a single stored block of 65535 bytes, which is 65540 bytes of deflate data
+	 */
+	data_size = 10 + 5 + 65535 + 8;
+
+	data = (uint8_t *) memory_allocate(
+	                           sizeof( uint8_t ) * data_size );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 data );
+
+	buffer = (uint8_t *) memory_allocate(
+	                             sizeof( uint8_t ) * 65536 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "buffer",
+	 buffer );
+
+	if( memory_set(
+	     data,
+	     0,
+	     data_size ) == NULL )
+	{
+		goto on_error;
+	}
+	data[ 0 ]  = 0x1f;
+	data[ 1 ]  = 0x8b;
+	data[ 2 ]  = 0x08;
+	data[ 10 ] = 0x01;
+	data[ 11 ] = 0xff;
+	data[ 12 ] = 0xff;
+
+	for( data_offset = 0;
+	     data_offset < 65535;
+	     data_offset++ )
+	{
+		data[ 15 + data_offset ] = (uint8_t) ( data_offset % 251 );
+	}
+	result = libgzipf_checksum_calculate_crc32(
+	          &checksum,
+	          &( data[ 15 ] ),
+	          65535,
+	          0,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 15 + 65535 ] ),
+	 checksum );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 15 + 65535 + 4 ] ),
+	 65535 );
+
+	result = gzipf_test_open_file_io_handle(
+	          &file_io_handle,
+	          data,
+	          data_size,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_file_initialize(
+	          &file,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBGZIPF_OPEN_READ,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	result = libgzipf_file_is_corrupted(
+	          file,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	read_count = libgzipf_file_read_buffer(
+	              file,
+	              buffer,
+	              65536,
+	              &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 65535 );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          buffer,
+	          &( data[ 15 ] ),
+	          65535 );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libgzipf_file_close(
+	          file,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libgzipf_file_free(
+	          &file,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Clean up
+	 */
+	result = gzipf_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 buffer );
+
+	memory_free(
+	 data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file != NULL )
+	{
+		libgzipf_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( buffer != NULL )
+	{
+		memory_free(
+		 buffer );
+	}
+	if( data != NULL )
+	{
+		memory_free(
+		 data );
+	}
+	return( 0 );
+}
+
+#endif /* ( defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) ) && ( ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL ) ) */
+
 /* Tests opening and reading multi-member and corrupted GZIP streams in memory
  * Returns 1 if successful or 0 if not
  */
@@ -4080,6 +4300,14 @@ int main(
 	GZIPF_TEST_RUN(
 	 "libgzipf_file_free",
 	 gzipf_test_file_free );
+
+#if ( defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) ) && ( ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL ) )
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_file_read_large_deflate_block",
+	 gzipf_test_file_read_large_deflate_block );
+
+#endif /* ( defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) ) && ( ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL ) ) */
 
 	GZIPF_TEST_RUN(
 	 "libgzipf_file_open_read_in_memory",
