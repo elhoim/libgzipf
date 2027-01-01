@@ -287,7 +287,7 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_output tools_signal])
+  [tools_getopt tools_gzipfinfo tools_gzipfmount tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_output tools_signal])
 
 RUN_TEST_GZIPFTOOL_AND_COMPARE_STDOUT(
   [gzipfinfo],
@@ -382,6 +382,131 @@ AT_SKIP_IF(
 
 AT_CHECK(
   [ath_fn_run_gzipftools_binary gzipfmount],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([gzipfinfo with generated input])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [printf '\037\213\010\011\327\026\024\120\000\003\157\156\145\056\164\170\164\000\001\007\000\370\377\110\145\154\154\157\054\040\005\157\127\336\007\000\000\000\037\213\010\010\330\026\024\120\000\003\164\167\157\056\164\170\164\000\053\317\057\312\111\121\004\000\350\230\204\161\006\000\000\000' > input.gz])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo input.gz],
+  [0],
+  [stdout],
+  [ignore])
+
+AT_CHECK(
+  [grep -c "Uncompressed data size.*: 13" stdout],
+  [0],
+  [1
+],
+  [ignore])
+
+AT_CHECK(
+  [grep -c "Number of members.*: 2" stdout],
+  [0],
+  [1
+],
+  [ignore])
+
+AT_CHECK(
+  [grep -c "Name.*: two.txt" stdout],
+  [0],
+  [1
+],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo -v input.gz],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([gzipfinfo options and invalid input])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo -h],
+  [0],
+  [stdout],
+  [ignore])
+
+AT_CHECK(
+  [grep -c "shows this help" stdout],
+  [0],
+  [1
+],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo -V],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo -Z],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo missing.gz],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [printf '\037\213\011\000\000\000\000\000\000\003\000\000\000\000\000\000\000\000' > invalid.gz])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo invalid.gz],
+  [0],
+  [stdout],
+  [ignore])
+
+AT_CHECK(
+  [grep -c "Is corrupted" stdout],
+  [0],
+  [1
+],
+  [ignore])
+
+AT_CHECK(
+  [printf '\037\213' > small.gz])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfinfo small.gz],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([gzipfmount without mount point and with missing input])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfmount missing.gz],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_gzipftools_binary gzipfmount -v -X allow_root missing.gz mount_point],
   [1],
   [ignore],
   [ignore])

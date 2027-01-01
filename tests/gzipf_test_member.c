@@ -32,6 +32,7 @@
 #include "gzipf_test_libgzipf.h"
 #include "gzipf_test_macros.h"
 #include "gzipf_test_memory.h"
+#include "gzipf_test_rwlock.h"
 #include "gzipf_test_unused.h"
 
 #include "../libgzipf/libgzipf_io_handle.h"
@@ -1963,6 +1964,246 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_GZIPF_TEST_RWLOCK )
+
+/* Tests the libgzipf_member functions with the read/write lock functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_member_read_write_lock_failures(
+     void )
+{
+	uint16_t utf16_string[ 32 ];
+	uint8_t utf8_string[ 32 ];
+
+	libcerror_error_t *error                        = NULL;
+	libgzipf_member_descriptor_t *member_descriptor = NULL;
+	libgzipf_member_t *member                       = NULL;
+	size_t string_size                              = 0;
+	uint32_t value_32bit                            = 0;
+	uint8_t value_8bit                              = 0;
+	int function_index                              = 0;
+	int lock_function_index                         = 0;
+	int result                                      = 0;
+
+	/* Initialize test
+	 */
+	result = gzipf_test_member_create_descriptor(
+	          &member_descriptor,
+	          1,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( function_index = 0;
+	     function_index < 10;
+	     function_index++ )
+	{
+		for( lock_function_index = 0;
+		     lock_function_index < 2;
+		     lock_function_index++ )
+		{
+			result = libgzipf_member_initialize(
+			          &member,
+			          NULL,
+			          NULL,
+			          member_descriptor,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( lock_function_index == 0 )
+			{
+				gzipf_test_pthread_rwlock_rdlock_attempts_before_fail = 0;
+			}
+			else
+			{
+				gzipf_test_pthread_rwlock_unlock_attempts_before_fail = 0;
+			}
+			switch( function_index )
+			{
+				case 0:
+					result = libgzipf_member_get_modification_time(
+					          member,
+					          &value_32bit,
+					          &error );
+					break;
+
+				case 1:
+					result = libgzipf_member_get_utf8_name_size(
+					          member,
+					          &string_size,
+					          &error );
+					break;
+
+				case 2:
+					result = libgzipf_member_get_utf8_name(
+					          member,
+					          utf8_string,
+					          32,
+					          &error );
+					break;
+
+				case 3:
+					result = libgzipf_member_get_utf16_name_size(
+					          member,
+					          &string_size,
+					          &error );
+					break;
+
+				case 4:
+					result = libgzipf_member_get_utf16_name(
+					          member,
+					          utf16_string,
+					          32,
+					          &error );
+					break;
+
+				case 5:
+					result = libgzipf_member_get_utf8_comments_size(
+					          member,
+					          &string_size,
+					          &error );
+					break;
+
+				case 6:
+					result = libgzipf_member_get_utf8_comments(
+					          member,
+					          utf8_string,
+					          32,
+					          &error );
+					break;
+
+				case 7:
+					result = libgzipf_member_get_utf16_comments_size(
+					          member,
+					          &string_size,
+					          &error );
+					break;
+
+				case 8:
+					result = libgzipf_member_get_utf16_comments(
+					          member,
+					          utf16_string,
+					          32,
+					          &error );
+					break;
+
+				case 9:
+					result = libgzipf_member_get_operating_system(
+					          member,
+					          &value_8bit,
+					          &error );
+					break;
+
+				default:
+					result = 0;
+					break;
+			}
+			gzipf_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+			gzipf_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			GZIPF_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			result = libgzipf_member_free(
+			          &member,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Test libgzipf_member_free with pthread_rwlock_destroy failing
+	 */
+	result = libgzipf_member_initialize(
+	          &member,
+	          NULL,
+	          NULL,
+	          member_descriptor,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	gzipf_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = libgzipf_member_free(
+	          &member,
+	          &error );
+
+	gzipf_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "member",
+	 member );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libgzipf_member_descriptor_free(
+	          &member_descriptor,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( member != NULL )
+	{
+		libgzipf_member_free(
+		 &member,
+		 NULL );
+	}
+	if( member_descriptor != NULL )
+	{
+		libgzipf_member_descriptor_free(
+		 &member_descriptor,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_GZIPF_TEST_RWLOCK ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 
 /* Tests the libgzipf_member_free function
@@ -2091,6 +2332,14 @@ int main(
 	GZIPF_TEST_RUN(
 	 "libgzipf_member_get_operating_system",
 	 gzipf_test_member_get_operating_system );
+
+#if defined( HAVE_GZIPF_TEST_RWLOCK )
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_member_read_write_lock_failures",
+	 gzipf_test_member_read_write_lock_failures );
+
+#endif
 
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 

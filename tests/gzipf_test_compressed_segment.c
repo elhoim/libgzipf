@@ -34,6 +34,7 @@
 #include "gzipf_test_libgzipf.h"
 #include "gzipf_test_macros.h"
 #include "gzipf_test_memory.h"
+#include "gzipf_test_rwlock.h"
 #include "gzipf_test_unused.h"
 
 #include "../libgzipf/libgzipf_compressed_segment.h"
@@ -1182,6 +1183,344 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libgzipf_compressed_segment functions with truncated data and failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_compressed_segment_failures(
+     void )
+{
+	uint8_t expected_data[ 368 ];
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+	int failure_types[ 2 ]                            = {
+		GZIPF_TEST_FAILURE_TYPE_MALLOC,
+		GZIPF_TEST_FAILURE_TYPE_MEMSET };
+#endif
+
+	libcerror_error_t *error                          = NULL;
+	libgzipf_compressed_segment_t *compressed_segment = NULL;
+	libgzipf_segment_descriptor_t *segment_descriptor = NULL;
+	int result                                        = 0;
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+	int attempts                                      = 0;
+	int expected_result                               = 0;
+	int triggered                                     = 0;
+	int type_index                                    = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = libgzipf_segment_descriptor_initialize(
+	          &segment_descriptor,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Preset a dictionary so that setting it requires an allocation
+	 */
+	segment_descriptor->distance_data_size = 16;
+
+	result = libgzipf_compressed_segment_initialize(
+	          &compressed_segment,
+	          53,
+	          368,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_compressed_segment_read_data(
+	          compressed_segment,
+	          segment_descriptor,
+	          gzipf_test_compressed_segment_data1,
+	          53,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memory_copy(
+	  expected_data,
+	  compressed_segment->uncompressed_data,
+	  368 ) );
+
+#if ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL )
+	/* Test with truncated compressed data, the data before the truncation is returned
+	 */
+	result = libgzipf_compressed_segment_read_data(
+	          compressed_segment,
+	          segment_descriptor,
+	          gzipf_test_compressed_segment_data1,
+	          20,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          compressed_segment->uncompressed_data,
+	          expected_data,
+	          16 );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#endif /* ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL ) */
+
+	result = libgzipf_compressed_segment_free(
+	          &compressed_segment,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+
+	/* Test libgzipf_compressed_segment_read_data with malloc and memset failing
+	 */
+	segment_descriptor->distance_data_size = 0;
+
+	for( type_index = 0;
+	     type_index < 2;
+	     type_index++ )
+	{
+		for( attempts = 0;
+		     attempts < 32;
+		     attempts++ )
+		{
+			result = libgzipf_compressed_segment_initialize(
+			          &compressed_segment,
+			          53,
+			          368,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			gzipf_test_set_attempts_before_fail(
+			 failure_types[ type_index ],
+			 attempts );
+
+			result = libgzipf_compressed_segment_read_data(
+			          compressed_segment,
+			          segment_descriptor,
+			          gzipf_test_compressed_segment_data1,
+			          53,
+			          &error );
+
+			triggered = ( gzipf_test_set_attempts_before_fail(
+			               failure_types[ type_index ],
+			               -1 ) == -1 );
+
+			if( result == -1 )
+			{
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "triggered",
+				 triggered,
+				 1 );
+
+				GZIPF_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			else
+			{
+				result = memory_compare(
+				          compressed_segment->uncompressed_data,
+				          expected_data,
+				          368 );
+
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 0 );
+			}
+			result = libgzipf_compressed_segment_free(
+			          &compressed_segment,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( triggered == 0 )
+			{
+				break;
+			}
+		}
+	}
+#if ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL )
+
+	/* Test libgzipf_compressed_segment_read_data of truncated data with malloc failing,
+	 * where zlib allocates its window when the data is not complete
+	 */
+	for( attempts = 0;
+	     attempts < 8;
+	     attempts++ )
+	{
+		result = libgzipf_compressed_segment_initialize(
+		          &compressed_segment,
+		          53,
+		          368,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		gzipf_test_malloc_attempts_before_fail = attempts;
+
+		result = libgzipf_compressed_segment_read_data(
+		          compressed_segment,
+		          segment_descriptor,
+		          gzipf_test_compressed_segment_data1,
+		          20,
+		          &error );
+
+		triggered = ( gzipf_test_malloc_attempts_before_fail == -1 );
+
+		gzipf_test_malloc_attempts_before_fail = -1;
+
+		expected_result = 1;
+
+		if( triggered != 0 )
+		{
+			expected_result = -1;
+		}
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 expected_result );
+
+		if( result == -1 )
+		{
+			GZIPF_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libgzipf_compressed_segment_free(
+		          &compressed_segment,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#endif /* ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_INFLATE ) ) || defined( ZLIB_DLL ) */
+
+	/* Test libgzipf_compressed_segment_free with memset failing
+	 */
+	for( attempts = 0;
+	     attempts < 2;
+	     attempts++ )
+	{
+		result = libgzipf_compressed_segment_initialize(
+		          &compressed_segment,
+		          53,
+		          368,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		gzipf_test_memset_attempts_before_fail = attempts;
+
+		result = libgzipf_compressed_segment_free(
+		          &compressed_segment,
+		          &error );
+
+		if( gzipf_test_memset_attempts_before_fail != -1 )
+		{
+			gzipf_test_memset_attempts_before_fail = -1;
+		}
+		else
+		{
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			GZIPF_TEST_ASSERT_IS_NULL(
+			 "compressed_segment",
+			 compressed_segment );
+
+			GZIPF_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_GZIPF_TEST_MEMORY ) */
+
+	/* Clean up
+	 */
+	result = libgzipf_segment_descriptor_free(
+	          &segment_descriptor,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( segment_descriptor != NULL )
+	{
+		libgzipf_segment_descriptor_free(
+		 &segment_descriptor,
+		 NULL );
+	}
+	if( compressed_segment != NULL )
+	{
+		libgzipf_compressed_segment_free(
+		 &compressed_segment,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 
 /* The main program
@@ -1220,6 +1559,10 @@ int main(
 	GZIPF_TEST_RUN(
 	 "libgzipf_compressed_segment_read_element_data",
 	 gzipf_test_compressed_segment_read_element_data );
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_compressed_segment_failures",
+	 gzipf_test_compressed_segment_failures );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 

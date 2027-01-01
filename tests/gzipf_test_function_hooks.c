@@ -45,6 +45,8 @@
 #endif
 #endif /* defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) */
 
+#include <time.h>
+
 #include "gzipf_test_function_hooks.h"
 
 #if defined( GZIPF_TEST_FUNCTION_HOOKS )
@@ -137,6 +139,88 @@ int fclose(
 	return( gzipf_test_real_fclose(
 	         stream ) );
 }
+
+static int (*gzipf_test_real_setvbuf)( FILE *, char *, int, size_t ) = NULL;
+int gzipf_test_setvbuf_attempts_before_fail = -1;
+
+/* Custom setvbuf for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns 0 on success or a non-zero value on error
+ */
+int setvbuf(
+      FILE *stream,
+      char *buffer,
+      int mode,
+      size_t size )
+{
+	if( gzipf_test_real_setvbuf == NULL )
+	{
+		gzipf_test_real_setvbuf = dlsym(
+		                          RTLD_NEXT,
+		                          "setvbuf" );
+
+		if( gzipf_test_real_setvbuf == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( gzipf_test_setvbuf_attempts_before_fail == 0 )
+	{
+		gzipf_test_setvbuf_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( gzipf_test_setvbuf_attempts_before_fail > 0 )
+	{
+		gzipf_test_setvbuf_attempts_before_fail--;
+	}
+	return( gzipf_test_real_setvbuf(
+	         stream,
+	         buffer,
+	         mode,
+	         size ) );
+}
+
+#if defined( HAVE_CLOCK_GETTIME )
+
+static int (*gzipf_test_real_clock_gettime)( clockid_t, struct timespec * ) = NULL;
+int gzipf_test_clock_gettime_attempts_before_fail = -1;
+
+/* Custom clock_gettime for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns 0 on success or -1 on error
+ */
+int clock_gettime(
+      clockid_t clock_identifier,
+      struct timespec *time_value )
+{
+	if( gzipf_test_real_clock_gettime == NULL )
+	{
+		gzipf_test_real_clock_gettime = dlsym(
+		                                RTLD_NEXT,
+		                                "clock_gettime" );
+
+		if( gzipf_test_real_clock_gettime == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( gzipf_test_clock_gettime_attempts_before_fail == 0 )
+	{
+		gzipf_test_clock_gettime_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( gzipf_test_clock_gettime_attempts_before_fail > 0 )
+	{
+		gzipf_test_clock_gettime_attempts_before_fail--;
+	}
+	return( gzipf_test_real_clock_gettime(
+	         clock_identifier,
+	         time_value ) );
+}
+
+#endif /* defined( HAVE_CLOCK_GETTIME ) */
 
 #if defined( HAVE_SIGNAL_H )
 

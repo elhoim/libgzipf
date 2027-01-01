@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #endif
 
+#include "gzipf_test_function_hooks.h"
 #include "gzipf_test_libcerror.h"
 #include "gzipf_test_libgzipf.h"
 #include "gzipf_test_macros.h"
@@ -1010,6 +1011,133 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_system functions with system functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_tools_mount_file_system_system_function_failures(
+     void )
+{
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+	system_character_t path[ 32 ];
+#endif
+
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+#if defined( GZIPF_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME )
+	gzipf_test_clock_gettime_attempts_before_fail = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	if( gzipf_test_clock_gettime_attempts_before_fail != -1 )
+	{
+		gzipf_test_clock_gettime_attempts_before_fail = -1;
+
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	else
+	{
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NULL(
+		 "file_system",
+		 file_system );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( GZIPF_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) */
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/gzipf" ),
+	          7,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+	/* Test get path from file index with memcpy failing
+	 */
+	gzipf_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_system_get_path_from_file_index(
+	          file_system,
+	          0,
+	          path,
+	          32,
+	          &error );
+
+	if( gzipf_test_memcpy_attempts_before_fail != -1 )
+	{
+		gzipf_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_GZIPF_TEST_MEMORY ) */
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1028,6 +1156,10 @@ int main(
 	GZIPF_TEST_RUN(
 	 "mount_file_system_initialize",
 	 gzipf_test_tools_mount_file_system_initialize );
+
+	GZIPF_TEST_RUN(
+	 "mount_file_system_system_function_failures",
+	 gzipf_test_tools_mount_file_system_system_function_failures );
 
 	GZIPF_TEST_RUN(
 	 "mount_file_system_free",

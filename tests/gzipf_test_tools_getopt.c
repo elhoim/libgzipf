@@ -25,6 +25,10 @@
 #include <system_string.h>
 #include <types.h>
 
+#if defined( HAVE_STRING_H ) || defined( WINAPI )
+#include <string.h>
+#endif
+
 #include <stdio.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -299,6 +303,68 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the gzipftools_getopt_usage_fprint function with a fixed position argument
+ * that has a name that is longer than the usage line so far
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_tools_getopt_usage_fprint_long_argument(
+     void )
+{
+	gzipftools_option_t options[] = {
+		{ 0, "source", "the source file" },
+		{ 0, "a_fixed_position_argument_with_a_name_that_is_longer_than_the_usage_line", "help" } };
+
+	char output[ 512 ];
+
+	FILE *stream      = NULL;
+	size_t read_count = 0;
+
+	stream = tmpfile();
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	gzipftools_getopt_usage_fprint(
+	 stream,
+	 "tool",
+	 NULL,
+	 options,
+	 2 );
+
+	rewind(
+	 stream );
+
+	read_count = fread(
+	              output,
+	              1,
+	              511,
+	              stream );
+
+	output[ read_count ] = 0;
+
+	/* The long argument name is printed on a new line
+	 */
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "line wrap",
+	 strstr(
+	  output,
+	  "Usage: tool source\n            a_fixed_position_argument" ) );
+
+	fclose(
+	 stream );
+
+	return( 1 );
+
+on_error:
+	if( stream != NULL )
+	{
+		fclose(
+		 stream );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -321,6 +387,10 @@ int main(
 	GZIPF_TEST_RUN(
 	 "gzipftools_getopt_usage_fprint",
 	 gzipf_test_tools_getopt_usage_fprint );
+
+	GZIPF_TEST_RUN(
+	 "gzipftools_getopt_usage_fprint_long_argument",
+	 gzipf_test_tools_getopt_usage_fprint_long_argument );
 
 	GZIPF_TEST_RUN(
 	 "gzipftools_getopt_get_options_string",

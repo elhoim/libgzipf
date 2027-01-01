@@ -58,6 +58,23 @@ int gzipf_test_close_file_io_handle(
      libbfio_handle_t **file_io_handle,
      libcerror_error_t **error );
 
+#define GZIPF_TEST_IO_OPERATION_IS_OPEN		0
+#define GZIPF_TEST_IO_OPERATION_OPEN		1
+#define GZIPF_TEST_IO_OPERATION_CLOSE		2
+#define GZIPF_TEST_IO_OPERATION_READ		3
+#define GZIPF_TEST_IO_OPERATION_SEEK		4
+#define GZIPF_TEST_IO_OPERATION_GET_SIZE	5
+
+extern int gzipf_test_failing_io_operation;
+
+extern int gzipf_test_failing_io_attempts_before_fail;
+
+int gzipf_test_initialize_failing_file_io_handle(
+     libbfio_handle_t **file_io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error );
+
 #if defined( __cplusplus )
 }
 #endif

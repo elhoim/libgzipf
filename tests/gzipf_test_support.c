@@ -37,6 +37,7 @@
 #include "gzipf_test_libgzipf.h"
 #include "gzipf_test_macros.h"
 #include "gzipf_test_memory.h"
+#include "gzipf_test_rwlock.h"
 #include "gzipf_test_unused.h"
 
 #if !defined( LIBGZIPF_HAVE_BFIO )
@@ -887,6 +888,199 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libgzipf_check_file_signature_file_io_handle function with IO operations failing
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_check_file_signature_io_failures(
+     void )
+{
+	uint8_t data[ 2 ]                = { 0x1f, 0x8b };
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int operation                    = 0;
+	int result                       = 0;
+
+	for( operation = GZIPF_TEST_IO_OPERATION_IS_OPEN;
+	     operation <= GZIPF_TEST_IO_OPERATION_SEEK;
+	     operation++ )
+	{
+		result = gzipf_test_initialize_failing_file_io_handle(
+		          &file_io_handle,
+		          data,
+		          2,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		gzipf_test_failing_io_operation            = operation;
+		gzipf_test_failing_io_attempts_before_fail = 0;
+
+		result = libgzipf_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		gzipf_test_failing_io_attempts_before_fail = -1;
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	gzipf_test_failing_io_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_GZIPF_TEST_MEMORY ) || defined( HAVE_GZIPF_TEST_RWLOCK )
+
+/* Tests the libgzipf_check_file_signature_file_io_handle function with functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_check_file_signature_failures(
+     void )
+{
+	uint8_t data[ 2 ]                = { 0x1f, 0x8b };
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int attempts                     = 0;
+	int failure_type                 = 0;
+	int result                       = 0;
+	int triggered                    = 0;
+
+	for( failure_type = 0;
+	     failure_type < GZIPF_TEST_NUMBER_OF_FAILURE_TYPES;
+	     failure_type++ )
+	{
+		for( attempts = 0;
+		     attempts < 64;
+		     attempts++ )
+		{
+			result = gzipf_test_open_file_io_handle(
+			          &file_io_handle,
+			          data,
+			          2,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			/* Let the function open and close the file IO handle
+			 */
+			result = libbfio_handle_close(
+			          file_io_handle,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			gzipf_test_set_attempts_before_fail(
+			 failure_type,
+			 attempts );
+
+			result = libgzipf_check_file_signature_file_io_handle(
+			          file_io_handle,
+			          &error );
+
+			triggered = ( gzipf_test_set_attempts_before_fail(
+			               failure_type,
+			               -1 ) == -1 );
+
+			if( result == -1 )
+			{
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "triggered",
+				 triggered,
+				 1 );
+
+				GZIPF_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			else
+			{
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			result = libbfio_handle_free(
+			          &file_io_handle,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( triggered == 0 )
+			{
+				break;
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	gzipf_test_reset_attempts_before_fail();
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_GZIPF_TEST_MEMORY ) || defined( HAVE_GZIPF_TEST_RWLOCK ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -938,6 +1132,18 @@ int main(
 	GZIPF_TEST_RUN(
 	 "libgzipf_set_codepage",
 	 gzipf_test_set_codepage );
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_check_file_signature_io_failures",
+	 gzipf_test_check_file_signature_io_failures );
+
+#if defined( HAVE_GZIPF_TEST_MEMORY ) || defined( HAVE_GZIPF_TEST_RWLOCK )
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_check_file_signature_failures",
+	 gzipf_test_check_file_signature_failures );
+
+#endif
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 
