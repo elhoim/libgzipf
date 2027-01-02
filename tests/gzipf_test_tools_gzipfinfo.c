@@ -23,10 +23,6 @@
 #include <file_stream.h>
 #include <types.h>
 
-#if defined( HAVE_FCNTL_H )
-#include <fcntl.h>
-#endif
-
 #if defined( HAVE_UNISTD_H )
 #include <unistd.h>
 #endif
@@ -59,6 +55,10 @@
 #if !defined( WINAPI ) && defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) && !defined( HAVE_WIDE_SYSTEM_CHARACTER )
 
 #define GZIPF_TEST_TOOLS_GZIPFINFO	1
+
+/* HAVE_FCNTL_H is only defined when the local version of libcfile is used
+ */
+#include <fcntl.h>
 
 #include "../gzipftools/gzipftools_getopt.h"
 #include "../gzipftools/gzipftools_signal.h"
@@ -145,17 +145,14 @@ int gzipf_test_tools_gzipfinfo_redirect_output(
 	{
 		return( 0 );
 	}
-	/* The signal handler closes file descriptor 0, hence do not use it for the copies
+	/* The signal handler closes file descriptor 0, if it is not in use the file has it
+	 * and hence it is not used for the copies
 	 */
-	gzipf_test_tools_gzipfinfo_saved_stdout = fcntl(
-	                                          1,
-	                                          F_DUPFD,
-	                                          3 );
+	gzipf_test_tools_gzipfinfo_saved_stdout = dup(
+	                                           1 );
 
-	gzipf_test_tools_gzipfinfo_saved_stderr = fcntl(
-	                                          2,
-	                                          F_DUPFD,
-	                                          3 );
+	gzipf_test_tools_gzipfinfo_saved_stderr = dup(
+	                                           2 );
 
 	if( ( gzipf_test_tools_gzipfinfo_saved_stdout == -1 )
 	 || ( gzipf_test_tools_gzipfinfo_saved_stderr == -1 ) )
