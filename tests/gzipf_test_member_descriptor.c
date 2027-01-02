@@ -1850,6 +1850,119 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the size functions without a name or comments and without a string size
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_member_descriptor_get_size_without_value(
+     void )
+{
+	libcerror_error_t *error                        = NULL;
+	libgzipf_member_descriptor_t *member_descriptor = NULL;
+	int result                                      = 0;
+
+	result = libgzipf_member_descriptor_initialize(
+	          &member_descriptor,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_member_descriptor_get_utf8_name_size(
+	          member_descriptor,
+	          NULL,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_member_descriptor_get_utf16_name_size(
+	          member_descriptor,
+	          NULL,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_member_descriptor_get_utf8_comments_size(
+	          member_descriptor,
+	          NULL,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_member_descriptor_get_utf16_comments_size(
+	          member_descriptor,
+	          NULL,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_member_descriptor_free(
+	          &member_descriptor,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( member_descriptor != NULL )
+	{
+		libgzipf_member_descriptor_free(
+		 &member_descriptor,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 
 /* The main program
@@ -1916,6 +2029,10 @@ int main(
 	GZIPF_TEST_RUN(
 	 "libgzipf_member_descriptor_get_operating_system",
 	 gzipf_test_member_descriptor_get_operating_system );
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_member_descriptor_get_size_without_value",
+	 gzipf_test_member_descriptor_get_size_without_value );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 

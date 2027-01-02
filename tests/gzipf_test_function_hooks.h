@@ -51,9 +51,17 @@ extern "C" {
 
 #if defined( GZIPF_TEST_FUNCTION_HOOKS )
 
+#if defined( HAVE_CLOCK_GETTIME )
+
+extern int gzipf_test_clock_gettime_attempts_before_fail;
+
+#endif
+
 extern int gzipf_test_fclose_attempts_before_fail;
 
 extern int gzipf_test_fprintf_attempts_before_fail;
+
+extern int gzipf_test_setvbuf_attempts_before_fail;
 
 extern int gzipf_test_signal_attempts_before_fail;
 

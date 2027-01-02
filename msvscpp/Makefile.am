@@ -16,9 +16,12 @@ MSVSCPP_FILES = \
 	gzipf_test_segment_descriptor/gzipf_test_segment_descriptor.vcproj \
 	gzipf_test_support/gzipf_test_support.vcproj \
 	gzipf_test_tools_getopt/gzipf_test_tools_getopt.vcproj \
+	gzipf_test_tools_gzipfinfo/gzipf_test_tools_gzipfinfo.vcproj \
+	gzipf_test_tools_gzipfmount/gzipf_test_tools_gzipfmount.vcproj \
 	gzipf_test_tools_info_handle/gzipf_test_tools_info_handle.vcproj \
 	gzipf_test_tools_mount_file_entry/gzipf_test_tools_mount_file_entry.vcproj \
 	gzipf_test_tools_mount_file_system/gzipf_test_tools_mount_file_system.vcproj \
+	gzipf_test_tools_mount_fuse/gzipf_test_tools_mount_fuse.vcproj \
 	gzipf_test_tools_mount_handle/gzipf_test_tools_mount_handle.vcproj \
 	gzipf_test_tools_output/gzipf_test_tools_output.vcproj \
 	gzipf_test_tools_signal/gzipf_test_tools_signal.vcproj \

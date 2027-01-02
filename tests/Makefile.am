@@ -16,6 +16,7 @@ AM_CPPFLAGS = \
 	@LIBFCACHE_CPPFLAGS@ \
 	@LIBFDATA_CPPFLAGS@ \
 	@LIBFDATETIME_CPPFLAGS@ \
+	@LIBFUSE_CPPFLAGS@ \
 	@PTHREAD_CPPFLAGS@ \
 	@LIBGZIPF_DLL_IMPORT@
 
@@ -53,9 +54,12 @@ check_PROGRAMS = \
 	gzipf_test_segment_descriptor \
 	gzipf_test_support \
 	gzipf_test_tools_getopt \
+	gzipf_test_tools_gzipfinfo \
+	gzipf_test_tools_gzipfmount \
 	gzipf_test_tools_info_handle \
 	gzipf_test_tools_mount_file_entry \
 	gzipf_test_tools_mount_file_system \
+	gzipf_test_tools_mount_fuse \
 	gzipf_test_tools_mount_handle \
 	gzipf_test_tools_output \
 	gzipf_test_tools_signal
@@ -91,6 +95,7 @@ gzipf_test_compressed_segment_SOURCES = \
 	gzipf_test_libgzipf.h \
 	gzipf_test_macros.h \
 	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_unused.h
 
 gzipf_test_compressed_segment_LDADD = \
@@ -136,6 +141,8 @@ gzipf_test_deflate_SOURCES = \
 	gzipf_test_libcnotify.h \
 	gzipf_test_libgzipf.h \
 	gzipf_test_macros.h \
+	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_unused.h
 
 gzipf_test_deflate_LDADD = \
@@ -164,6 +171,7 @@ gzipf_test_file_SOURCES = \
 	gzipf_test_libuna.h \
 	gzipf_test_macros.h \
 	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_unused.h
 
 gzipf_test_file_LDADD = \
@@ -186,6 +194,7 @@ gzipf_test_huffman_tree_SOURCES = \
 	gzipf_test_libgzipf.h \
 	gzipf_test_macros.h \
 	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_unused.h
 
 gzipf_test_huffman_tree_LDADD = \
@@ -210,6 +219,7 @@ gzipf_test_member_SOURCES = \
 	gzipf_test_macros.h \
 	gzipf_test_member.c \
 	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_unused.h
 
 gzipf_test_member_LDADD = \
@@ -258,6 +268,7 @@ gzipf_test_member_header_SOURCES = \
 	gzipf_test_macros.h \
 	gzipf_test_member_header.c \
 	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_unused.h
 
 gzipf_test_member_header_LDADD = \
@@ -307,6 +318,7 @@ gzipf_test_support_SOURCES = \
 	gzipf_test_libuna.h \
 	gzipf_test_macros.h \
 	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_support.c \
 	gzipf_test_unused.h
 
@@ -333,12 +345,75 @@ gzipf_test_tools_getopt_LDADD = \
 	@LIBCNOTIFY_LIBADD@ \
 	@LIBCERROR_LIBADD@
 
+gzipf_test_tools_gzipfinfo_SOURCES = \
+	../gzipftools/gzipfinfo.c \
+	../gzipftools/gzipftools_getopt.c ../gzipftools/gzipftools_getopt.h \
+	../gzipftools/gzipftools_output.c ../gzipftools/gzipftools_output.h \
+	../gzipftools/gzipftools_signal.c ../gzipftools/gzipftools_signal.h \
+	../gzipftools/info_handle.c ../gzipftools/info_handle.h \
+	gzipf_test_function_hooks.c gzipf_test_function_hooks.h \
+	gzipf_test_libcerror.h \
+	gzipf_test_macros.h \
+	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
+	gzipf_test_tools_gzipfinfo.c \
+	gzipf_test_unused.h
+
+gzipf_test_tools_gzipfinfo_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=gzipfinfo_main \
+	-Dwmain=gzipfinfo_wmain
+
+gzipf_test_tools_gzipfinfo_LDADD = \
+	@LIBFDATETIME_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libgzipf/libgzipf.la \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
+
+gzipf_test_tools_gzipfmount_SOURCES = \
+	../gzipftools/gzipfmount.c \
+	../gzipftools/gzipftools_getopt.c ../gzipftools/gzipftools_getopt.h \
+	../gzipftools/gzipftools_output.c ../gzipftools/gzipftools_output.h \
+	../gzipftools/gzipftools_signal.c ../gzipftools/gzipftools_signal.h \
+	../gzipftools/mount_dokan.c ../gzipftools/mount_dokan.h \
+	../gzipftools/mount_file_entry.c ../gzipftools/mount_file_entry.h \
+	../gzipftools/mount_file_system.c ../gzipftools/mount_file_system.h \
+	../gzipftools/mount_fuse.c ../gzipftools/mount_fuse.h \
+	../gzipftools/mount_handle.c ../gzipftools/mount_handle.h \
+	gzipf_test_function_hooks.c gzipf_test_function_hooks.h \
+	gzipf_test_libcerror.h \
+	gzipf_test_macros.h \
+	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
+	gzipf_test_tools_gzipfmount.c \
+	gzipf_test_unused.h
+
+gzipf_test_tools_gzipfmount_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=gzipfmount_main \
+	-Dwmain=gzipfmount_wmain
+
+gzipf_test_tools_gzipfmount_LDADD = \
+	@LIBFUSE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libgzipf/libgzipf.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
+
 gzipf_test_tools_info_handle_SOURCES = \
 	../gzipftools/info_handle.c ../gzipftools/info_handle.h \
 	gzipf_test_function_hooks.c gzipf_test_function_hooks.h \
 	gzipf_test_libcerror.h \
 	gzipf_test_macros.h \
 	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
 	gzipf_test_tools_info_handle.c \
 	gzipf_test_unused.h
 
@@ -374,6 +449,7 @@ gzipf_test_tools_mount_file_entry_LDADD = \
 
 gzipf_test_tools_mount_file_system_SOURCES = \
 	../gzipftools/mount_file_system.c ../gzipftools/mount_file_system.h \
+	gzipf_test_function_hooks.c gzipf_test_function_hooks.h \
 	gzipf_test_libcerror.h \
 	gzipf_test_libgzipf.h \
 	gzipf_test_macros.h \
@@ -382,6 +458,25 @@ gzipf_test_tools_mount_file_system_SOURCES = \
 	gzipf_test_unused.h
 
 gzipf_test_tools_mount_file_system_LDADD = \
+	@LIBCDATA_LIBADD@ \
+	../libgzipf/libgzipf.la \
+	@LIBCERROR_LIBADD@
+
+gzipf_test_tools_mount_fuse_SOURCES = \
+	../gzipftools/mount_file_entry.c ../gzipftools/mount_file_entry.h \
+	../gzipftools/mount_file_system.c ../gzipftools/mount_file_system.h \
+	../gzipftools/mount_fuse.c ../gzipftools/mount_fuse.h \
+	../gzipftools/mount_handle.c ../gzipftools/mount_handle.h \
+	gzipf_test_libcerror.h \
+	gzipf_test_macros.h \
+	gzipf_test_memory.c gzipf_test_memory.h \
+	gzipf_test_rwlock.c gzipf_test_rwlock.h \
+	gzipf_test_tools_mount_fuse.c \
+	gzipf_test_unused.h
+
+gzipf_test_tools_mount_fuse_LDADD = \
+	@LIBFUSE_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libgzipf/libgzipf.la \
 	@LIBCERROR_LIBADD@

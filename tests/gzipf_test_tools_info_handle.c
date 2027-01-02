@@ -34,6 +34,7 @@
 #include "gzipf_test_libcerror.h"
 #include "gzipf_test_macros.h"
 #include "gzipf_test_memory.h"
+#include "gzipf_test_rwlock.h"
 #include "gzipf_test_unused.h"
 
 #include "../gzipftools/info_handle.h"
@@ -543,6 +544,10 @@ int gzipf_test_tools_info_handle_open_close_fprint(
 	size_t write_count                              = 0;
 	int result                                      = 0;
 
+#if defined( HAVE_GZIPF_TEST_RWLOCK )
+	int attempts                                    = 0;
+#endif
+
 #if defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT )
 	libgzipf_io_handle_t *io_handle                 = NULL;
 	libgzipf_member_descriptor_t *member_descriptor = NULL;
@@ -934,6 +939,45 @@ int gzipf_test_tools_info_handle_open_close_fprint(
 	}
 #endif /* defined( HAVE_GZIPF_TEST_MEMORY ) */
 
+#if defined( HAVE_GZIPF_TEST_RWLOCK )
+	/* Test error cases where retrieving a value of the member fails
+	 */
+	for( attempts = 0;
+	     attempts < 16;
+	     attempts++ )
+	{
+		gzipf_test_pthread_rwlock_rdlock_attempts_before_fail = attempts;
+
+		result = info_handle_member_fprint(
+		          info_handle,
+		          member,
+		          &error );
+
+		if( gzipf_test_pthread_rwlock_rdlock_attempts_before_fail != -1 )
+		{
+			gzipf_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			break;
+		}
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_GZIPF_TEST_RWLOCK ) */
+
 	result = libgzipf_member_free(
 	          &member,
 	          &error );
@@ -1134,6 +1178,218 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_GZIPF_TEST_MEMORY ) || defined( HAVE_GZIPF_TEST_RWLOCK )
+
+/* Tests the info_handle functions with memory and read/write lock functions failing
+ * Every function must either fail and set an error or succeed
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_tools_info_handle_system_function_failures(
+     void )
+{
+	FILE *file_stream          = NULL;
+	FILE *notify_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	size_t write_count         = 0;
+	int attempts               = 0;
+	int failure_type           = 0;
+	int function_index         = 0;
+	int result                 = 0;
+	int triggered              = 0;
+
+	/* Initialize test
+	 */
+	file_stream = file_stream_open(
+	               "gzipf_test_tools_info_handle.tmp",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	write_count = file_stream_write(
+	               file_stream,
+	               gzipf_test_tools_info_handle_gzip_data,
+	               72 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	GZIPF_TEST_ASSERT_EQUAL_SIZE(
+	 "write_count",
+	 write_count,
+	 (size_t) 72 );
+
+	notify_stream = tmpfile();
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	for( function_index = 0;
+	     function_index < 3;
+	     function_index++ )
+	{
+		for( failure_type = 0;
+		     failure_type < GZIPF_TEST_NUMBER_OF_FAILURE_TYPES;
+		     failure_type++ )
+		{
+			/* zlib does not check the result of memcpy
+			 */
+			if( failure_type == GZIPF_TEST_FAILURE_TYPE_MEMCPY )
+			{
+				continue;
+			}
+			/* The functions that print are tested with the read/write lock functions failing
+			 */
+			if( ( function_index == 2 )
+			 && ( failure_type >= GZIPF_TEST_FAILURE_TYPE_RWLOCK_INIT ) )
+			{
+				break;
+			}
+			for( attempts = 0;
+			     attempts < 128;
+			     attempts++ )
+			{
+				result = info_handle_initialize(
+				          &info_handle,
+				          &error );
+
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				info_handle->notify_stream = notify_stream;
+
+				result = info_handle_open_input(
+				          info_handle,
+				          _SYSTEM_STRING( "gzipf_test_tools_info_handle.tmp" ),
+				          &error );
+
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				gzipf_test_set_attempts_before_fail(
+				 failure_type,
+				 attempts );
+
+				if( function_index == 0 )
+				{
+					result = info_handle_file_fprint(
+					          info_handle,
+					          &error );
+				}
+				else if( function_index == 1 )
+				{
+					result = info_handle_posix_time_value_fprint(
+					          info_handle,
+					          "Time",
+					          0x501416d7UL,
+					          &error );
+				}
+				else
+				{
+					result = info_handle_free(
+					          &info_handle,
+					          &error );
+				}
+				triggered = ( gzipf_test_set_attempts_before_fail(
+				               failure_type,
+				               -1 ) == -1 );
+
+				if( result == -1 )
+				{
+					GZIPF_TEST_ASSERT_EQUAL_INT(
+					 "triggered",
+					 triggered,
+					 1 );
+
+					GZIPF_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+
+					libcerror_error_free(
+					 &error );
+				}
+				else
+				{
+					GZIPF_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				if( info_handle != NULL )
+				{
+					result = info_handle_free(
+					          &info_handle,
+					          &error );
+
+					GZIPF_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				if( triggered == 0 )
+				{
+					break;
+				}
+			}
+			GZIPF_TEST_ASSERT_LESS_THAN_INT(
+			 "attempts",
+			 attempts,
+			 128 );
+		}
+	}
+	/* Clean up
+	 */
+	fclose(
+	 notify_stream );
+
+	notify_stream = NULL;
+
+	remove(
+	 "gzipf_test_tools_info_handle.tmp" );
+
+	return( 1 );
+
+on_error:
+	gzipf_test_reset_attempts_before_fail();
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		fclose(
+		 notify_stream );
+	}
+	remove(
+	 "gzipf_test_tools_info_handle.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_GZIPF_TEST_MEMORY ) || defined( HAVE_GZIPF_TEST_RWLOCK ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1168,6 +1424,14 @@ int main(
 	GZIPF_TEST_RUN(
 	 "info_handle_open_close_fprint",
 	 gzipf_test_tools_info_handle_open_close_fprint );
+
+#if defined( HAVE_GZIPF_TEST_MEMORY ) || defined( HAVE_GZIPF_TEST_RWLOCK )
+
+	GZIPF_TEST_RUN(
+	 "info_handle_system_function_failures",
+	 gzipf_test_tools_info_handle_system_function_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

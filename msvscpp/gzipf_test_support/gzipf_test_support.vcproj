@@ -188,6 +188,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\gzipf_test_rwlock.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\gzipf_test_support.c"
 				>
 			</File>
@@ -235,6 +239,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\gzipf_test_memory.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\gzipf_test_rwlock.h"
 				>
 			</File>
 			<File

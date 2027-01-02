@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <narrow_string.h>
 #include <system_string.h>
 #include <types.h>
@@ -30,10 +31,12 @@
 #include <stdlib.h>
 #endif
 
+#include "gzipf_test_functions.h"
 #include "gzipf_test_libbfio.h"
 #include "gzipf_test_libcerror.h"
 #include "gzipf_test_libclocale.h"
 #include "gzipf_test_libuna.h"
+#include "gzipf_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -560,3 +563,279 @@ int gzipf_test_close_file_io_handle(
 	return( result );
 }
 
+/* The IO operation that fails and the number of attempts before it fails
+ */
+int gzipf_test_failing_io_operation            = -1;
+int gzipf_test_failing_io_attempts_before_fail = -1;
+
+typedef struct gzipf_test_failing_io_handle gzipf_test_failing_io_handle_t;
+
+struct gzipf_test_failing_io_handle
+{
+	/* The data
+	 */
+	const uint8_t *data;
+
+	/* The data size
+	 */
+	size_t data_size;
+
+	/* The current offset
+	 */
+	off64_t offset;
+
+	/* Value to indicate the IO handle is open
+	 */
+	int is_open;
+};
+
+/* Determines if a specific IO operation should fail
+ * Returns 1 if the operation should fail or 0 if not
+ */
+int gzipf_test_failing_io_handle_should_fail(
+     int operation )
+{
+	if( ( gzipf_test_failing_io_operation != operation )
+	 || ( gzipf_test_failing_io_attempts_before_fail < 0 ) )
+	{
+		return( 0 );
+	}
+	if( gzipf_test_failing_io_attempts_before_fail-- == 0 )
+	{
+		return( 1 );
+	}
+	return( 0 );
+}
+
+/* Sets the error of a failing IO operation
+ */
+void gzipf_test_failing_io_handle_set_error(
+      libcerror_error_t **error )
+{
+	libcerror_error_set(
+	 error,
+	 LIBCERROR_ERROR_DOMAIN_IO,
+	 LIBCERROR_IO_ERROR_GENERIC,
+	 "gzipf_test_failing_io_handle: IO operation failed." );
+}
+
+/* Frees the IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int gzipf_test_failing_io_handle_free(
+     intptr_t **io_handle,
+     libcerror_error_t **error GZIPF_TEST_ATTRIBUTE_UNUSED )
+{
+	GZIPF_TEST_UNREFERENCED_PARAMETER( error )
+
+	memory_free(
+	 *io_handle );
+
+	*io_handle = NULL;
+
+	return( 1 );
+}
+
+/* Opens the IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int gzipf_test_failing_io_handle_open(
+     intptr_t *io_handle,
+     int access_flags GZIPF_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error )
+{
+	GZIPF_TEST_UNREFERENCED_PARAMETER( access_flags )
+
+	if( gzipf_test_failing_io_handle_should_fail(
+	     GZIPF_TEST_IO_OPERATION_OPEN ) != 0 )
+	{
+		gzipf_test_failing_io_handle_set_error(
+		 error );
+
+		return( -1 );
+	}
+	( (gzipf_test_failing_io_handle_t *) io_handle )->is_open = 1;
+	( (gzipf_test_failing_io_handle_t *) io_handle )->offset  = 0;
+
+	return( 1 );
+}
+
+/* Closes the IO handle
+ * Returns 0 if successful or -1 on error
+ */
+int gzipf_test_failing_io_handle_close(
+     intptr_t *io_handle,
+     libcerror_error_t **error )
+{
+	if( gzipf_test_failing_io_handle_should_fail(
+	     GZIPF_TEST_IO_OPERATION_CLOSE ) != 0 )
+	{
+		gzipf_test_failing_io_handle_set_error(
+		 error );
+
+		return( -1 );
+	}
+	( (gzipf_test_failing_io_handle_t *) io_handle )->is_open = 0;
+
+	return( 0 );
+}
+
+/* Reads data from the IO handle
+ * Returns the number of bytes read or -1 on error
+ */
+ssize_t gzipf_test_failing_io_handle_read(
+         intptr_t *io_handle,
+         uint8_t *buffer,
+         size_t size,
+         libcerror_error_t **error )
+{
+	gzipf_test_failing_io_handle_t *failing_io_handle = (gzipf_test_failing_io_handle_t *) io_handle;
+	size_t read_size                                  = 0;
+
+	if( gzipf_test_failing_io_handle_should_fail(
+	     GZIPF_TEST_IO_OPERATION_READ ) != 0 )
+	{
+		gzipf_test_failing_io_handle_set_error(
+		 error );
+
+		return( -1 );
+	}
+	if( failing_io_handle->offset < (off64_t) failing_io_handle->data_size )
+	{
+		read_size = failing_io_handle->data_size - (size_t) failing_io_handle->offset;
+	}
+	if( read_size > size )
+	{
+		read_size = size;
+	}
+	if( read_size > 0 )
+	{
+		if( memory_copy(
+		     buffer,
+		     &( failing_io_handle->data[ failing_io_handle->offset ] ),
+		     read_size ) == NULL )
+		{
+			return( -1 );
+		}
+		failing_io_handle->offset += read_size;
+	}
+	return( (ssize_t) read_size );
+}
+
+/* Seeks an offset in the IO handle
+ * Returns the offset or -1 on error
+ */
+off64_t gzipf_test_failing_io_handle_seek_offset(
+         intptr_t *io_handle,
+         off64_t offset,
+         int whence,
+         libcerror_error_t **error )
+{
+	gzipf_test_failing_io_handle_t *failing_io_handle = (gzipf_test_failing_io_handle_t *) io_handle;
+
+	if( gzipf_test_failing_io_handle_should_fail(
+	     GZIPF_TEST_IO_OPERATION_SEEK ) != 0 )
+	{
+		gzipf_test_failing_io_handle_set_error(
+		 error );
+
+		return( -1 );
+	}
+	if( whence == SEEK_CUR )
+	{
+		offset += failing_io_handle->offset;
+	}
+	else if( whence == SEEK_END )
+	{
+		offset += (off64_t) failing_io_handle->data_size;
+	}
+	failing_io_handle->offset = offset;
+
+	return( offset );
+}
+
+/* Determines if the IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+int gzipf_test_failing_io_handle_is_open(
+     intptr_t *io_handle,
+     libcerror_error_t **error )
+{
+	if( gzipf_test_failing_io_handle_should_fail(
+	     GZIPF_TEST_IO_OPERATION_IS_OPEN ) != 0 )
+	{
+		gzipf_test_failing_io_handle_set_error(
+		 error );
+
+		return( -1 );
+	}
+	return( ( (gzipf_test_failing_io_handle_t *) io_handle )->is_open );
+}
+
+/* Retrieves the size
+ * Returns 1 if successful or -1 on error
+ */
+int gzipf_test_failing_io_handle_get_size(
+     intptr_t *io_handle,
+     size64_t *size,
+     libcerror_error_t **error )
+{
+	if( gzipf_test_failing_io_handle_should_fail(
+	     GZIPF_TEST_IO_OPERATION_GET_SIZE ) != 0 )
+	{
+		gzipf_test_failing_io_handle_set_error(
+		 error );
+
+		return( -1 );
+	}
+	*size = (size64_t) ( (gzipf_test_failing_io_handle_t *) io_handle )->data_size;
+
+	return( 1 );
+}
+
+/* Creates a file IO handle of which the IO operations can be made to fail
+ * Returns 1 if successful or -1 on error
+ */
+int gzipf_test_initialize_failing_file_io_handle(
+     libbfio_handle_t **file_io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error )
+{
+	gzipf_test_failing_io_handle_t *io_handle = NULL;
+
+	io_handle = memory_allocate_structure(
+	             gzipf_test_failing_io_handle_t );
+
+	if( io_handle == NULL )
+	{
+		return( -1 );
+	}
+	io_handle->data      = data;
+	io_handle->data_size = data_size;
+	io_handle->offset    = 0;
+	io_handle->is_open   = 0;
+
+	if( libbfio_handle_initialize(
+	     file_io_handle,
+	     (intptr_t *) io_handle,
+	     &gzipf_test_failing_io_handle_free,
+	     NULL,
+	     &gzipf_test_failing_io_handle_open,
+	     &gzipf_test_failing_io_handle_close,
+	     &gzipf_test_failing_io_handle_read,
+	     NULL,
+	     &gzipf_test_failing_io_handle_seek_offset,
+	     NULL,
+	     &gzipf_test_failing_io_handle_is_open,
+	     &gzipf_test_failing_io_handle_get_size,
+	     LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	     error ) != 1 )
+	{
+		memory_free(
+		 io_handle );
+
+		return( -1 );
+	}
+	return( 1 );
+}

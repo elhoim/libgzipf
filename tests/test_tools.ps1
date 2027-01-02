@@ -1,6 +1,6 @@
 # Tests tools functions and types.
 
-$ToolsTests = "getopt info_handle mount_file_entry mount_file_system mount_handle output signal"
+$ToolsTests = "getopt gzipfinfo gzipfmount info_handle mount_file_entry mount_file_system mount_fuse mount_handle output signal"
 $OptionSets = "" -split " "
 
 . .\test_functions.ps1

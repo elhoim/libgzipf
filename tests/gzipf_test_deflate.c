@@ -32,6 +32,8 @@
 #include "gzipf_test_libcnotify.h"
 #include "gzipf_test_libgzipf.h"
 #include "gzipf_test_macros.h"
+#include "gzipf_test_memory.h"
+#include "gzipf_test_rwlock.h"
 #include "gzipf_test_unused.h"
 
 #include "../libgzipf/libgzipf_bit_stream.h"
@@ -944,6 +946,9 @@ int gzipf_test_deflate_build_dynamic_huffman_trees(
 		if( gzipf_test_memset_attempts_before_fail != -1 )
 		{
 			gzipf_test_memset_attempts_before_fail = -1;
+
+			libcerror_error_free(
+			 &error );
 		}
 		else
 		{
@@ -1170,6 +1175,9 @@ int gzipf_test_deflate_build_fixed_huffman_trees(
 		if( gzipf_test_memset_attempts_before_fail != -1 )
 		{
 			gzipf_test_memset_attempts_before_fail = -1;
+
+			libcerror_error_free(
+			 &error );
 		}
 		else
 		{
@@ -3724,6 +3732,435 @@ on_error:
 	return( 0 );
 }
 
+uint8_t gzipf_test_deflate_dynamic_data[ 74 ] = {
+	0x4d, 0x8a, 0xc9, 0x15, 0x80, 0x20, 0x10, 0x43, 0x5b, 0x49, 0x05, 0x36, 0x60, 0x35, 0xc3, 0x30,
+	0xae, 0xc0, 0x20, 0x88, 0x5b, 0xf5, 0x2a, 0x5e, 0x4c, 0x72, 0xf8, 0x79, 0x09, 0x19, 0xa6, 0x37,
+	0x16, 0xeb, 0x20, 0x58, 0xca, 0xc8, 0x33, 0x4c, 0xd2, 0x3d, 0xa0, 0xd3, 0x03, 0x53, 0xf1, 0x31,
+	0x43, 0x37, 0x49, 0x75, 0x76, 0x74, 0x9d, 0xb0, 0xda, 0xb7, 0xb5, 0x3d, 0x80, 0xec, 0x44, 0x62,
+	0x6e, 0x40, 0x3f, 0xc1, 0xf0, 0xe7, 0xfa, 0x92, 0x60, 0x6f };
+
+uint8_t gzipf_test_deflate_fixed_data[ 12 ] = {
+	0xf3, 0x48, 0xcd, 0xc9, 0xc9, 0xd7, 0x51, 0xf0, 0x40, 0xa2, 0x14, 0x01 };
+
+uint8_t gzipf_test_deflate_stored_data[ 10 ] = {
+	0x01, 0x05, 0x00, 0xfa, 0xff, 0x48, 0x65, 0x6c, 0x6c, 0x6f };
+
+uint8_t gzipf_test_deflate_invalid_data[ 7 ][ 16 ] = {
+	/* literal codes */
+	{ 0xf5, 0xe0, 0x81, 0x08, 0x00, 0x00, 0x00, 0x00, 0x20, 0xb0, 0xee, 0x2f, 0xb1, 0xc9, 0x02 },
+	/* distance codes */
+	{ 0x05, 0xfe, 0x81, 0x08, 0x00, 0x00, 0x00, 0x00, 0x20, 0xb0, 0xee, 0x2f, 0xf1, 0x26, 0x02 },
+	/* repeat without previous */
+	{ 0x05, 0xe0, 0x25, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08 },
+	/* too many repeats */
+	{ 0x05, 0xe0, 0x25, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfc, 0xff, 0x0f },
+	/* no end of block */
+	{ 0x05, 0xe0, 0x25, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0xfc, 0xbf, 0x0d },
+	/* distance too far back */
+	{ 0x03, 0x02, 0x00, 0x00 },
+	/* invalid literal code */
+	{ 0x1b, 0x03, 0x00, 0x00 } };
+
+uint8_t gzipf_test_deflate_zlib_dynamic_data[ 80 ] = {
+	0x78, 0xda, 0x4d, 0x8a, 0xc9, 0x15, 0x80, 0x20, 0x10, 0x43, 0x5b, 0x49, 0x05, 0x36, 0x60, 0x35,
+	0xc3, 0x30, 0xae, 0xc0, 0x20, 0x88, 0x5b, 0xf5, 0x2a, 0x5e, 0x4c, 0x72, 0xf8, 0x79, 0x09, 0x19,
+	0xa6, 0x37, 0x16, 0xeb, 0x20, 0x58, 0xca, 0xc8, 0x33, 0x4c, 0xd2, 0x3d, 0xa0, 0xd3, 0x03, 0x53,
+	0xf1, 0x31, 0x43, 0x37, 0x49, 0x75, 0x76, 0x74, 0x9d, 0xb0, 0xda, 0xb7, 0xb5, 0x3d, 0x80, 0xec,
+	0x44, 0x62, 0x6e, 0x40, 0x3f, 0xc1, 0xf0, 0xe7, 0xfa, 0x92, 0x60, 0x6f, 0x29, 0xf9, 0x23, 0xf5 };
+
+/* A data header with an unsupported compression method, a data header without data
+ * and a reserved block type
+ */
+uint8_t gzipf_test_deflate_invalid_zlib_data[ 3 ][ 4 ] = {
+	{ 0x79, 0xda, 0x00, 0x00 },
+	{ 0x78, 0xda, 0x00, 0x00 },
+	{ 0x78, 0xda, 0x07, 0x00 } };
+
+size_t gzipf_test_deflate_invalid_zlib_data_sizes[ 3 ] = {
+	4, 2, 4 };
+
+uint8_t gzipf_test_deflate_zlib_fixed_data[ 18 ] = {
+	0x78, 0xda, 0xf3, 0x48, 0xcd, 0xc9, 0xc9, 0xd7, 0x51, 0xf0, 0x40, 0xa2, 0x14, 0x01, 0x46, 0x3e, 0x06, 0x96 };
+
+/* Data that ends before the extra bits of: repeat code 16, 17 and 18, length code 281
+ * and distance code 4
+ */
+uint8_t gzipf_test_deflate_truncated_extra_bits_data[ 5 ][ 7 ] = {
+	{ 0x05, 0x20, 0x24, 0x09, 0x80 },
+	{ 0x05, 0x20, 0x24, 0x09, 0x40 },
+	{ 0x05, 0x20, 0x24, 0x09, 0xc0 },
+	{ 0x9b, 0x30, 0x61, 0xc2, 0x84, 0x09, 0x83 },
+	{ 0x9b, 0xc0, 0x00, 0x24 } };
+
+size_t gzipf_test_deflate_truncated_extra_bits_data_sizes[ 5 ] = {
+	5, 5, 5, 7, 4 };
+
+const char gzipf_test_deflate_dynamic_text[] = "abcabcabd the quick brown fox jumps over the lazy dog; the dog sleeps. aaaaaaaaaaaa bcbcbcbc the end";
+
+/* Tests the libgzipf_deflate_decompress function with damaged and truncated data
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_deflate_decompress_damaged_data(
+     void )
+{
+	uint8_t uncompressed_data[ 128 ];
+
+	libcerror_error_t *error      = NULL;
+	size_t data_size              = 0;
+	size_t uncompressed_data_size = 0;
+	int data_index                = 0;
+	int result                    = 0;
+
+	/* Test error cases with damaged data
+	 */
+	for( data_index = 0;
+	     data_index < 7;
+	     data_index++ )
+	{
+		uncompressed_data_size = 128;
+
+		result = libgzipf_deflate_decompress(
+		          gzipf_test_deflate_invalid_data[ data_index ],
+		          16,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_EQUAL_SIZE(
+		 "uncompressed_data_size",
+		 uncompressed_data_size,
+		 (size_t) 128 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test error cases with data that ends before the extra bits of a code
+	 */
+	for( data_index = 0;
+	     data_index < 5;
+	     data_index++ )
+	{
+		uncompressed_data_size = 128;
+
+		result = libgzipf_deflate_decompress(
+		          gzipf_test_deflate_truncated_extra_bits_data[ data_index ],
+		          gzipf_test_deflate_truncated_extra_bits_data_sizes[ data_index ],
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test error cases with a damaged zlib data header and stream
+	 */
+	for( data_index = 0;
+	     data_index < 3;
+	     data_index++ )
+	{
+		uncompressed_data_size = 128;
+
+		result = libgzipf_deflate_decompress_zlib(
+		          gzipf_test_deflate_invalid_zlib_data[ data_index ],
+		          gzipf_test_deflate_invalid_zlib_data_sizes[ data_index ],
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test error cases with truncated data
+	 */
+	for( data_size = 1;
+	     data_size < 73;
+	     data_size++ )
+	{
+		uncompressed_data_size = 128;
+
+		result = libgzipf_deflate_decompress(
+		          gzipf_test_deflate_dynamic_data,
+		          data_size,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test error cases with an uncompressed data buffer that is too small
+	 */
+	for( data_size = 0;
+	     data_size < 100;
+	     data_size++ )
+	{
+		uncompressed_data_size = data_size;
+
+		result = libgzipf_deflate_decompress(
+		          gzipf_test_deflate_dynamic_data,
+		          74,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		GZIPF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+
+/* Tests the libgzipf_deflate_decompress and decompress_zlib functions
+ * with memory functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_deflate_decompress_failures(
+     void )
+{
+	uint8_t uncompressed_data[ 128 ];
+
+	const uint8_t *compressed_data[ 5 ] = {
+		gzipf_test_deflate_dynamic_data,
+		gzipf_test_deflate_fixed_data,
+		gzipf_test_deflate_stored_data,
+		gzipf_test_deflate_zlib_dynamic_data,
+		gzipf_test_deflate_zlib_fixed_data };
+
+	const char *expected_data[ 5 ]      = {
+		gzipf_test_deflate_dynamic_text,
+		"Hello, Hello, Hello!",
+		"Hello",
+		gzipf_test_deflate_dynamic_text,
+		"Hello, Hello, Hello!" };
+
+	size_t compressed_data_sizes[ 5 ]   = {
+		74, 12, 10, 80, 18 };
+
+	size_t expected_data_sizes[ 5 ]     = {
+		100, 20, 5, 100, 20 };
+
+	int failure_types[ 3 ]              = {
+		GZIPF_TEST_FAILURE_TYPE_MALLOC,
+		GZIPF_TEST_FAILURE_TYPE_MEMSET,
+		GZIPF_TEST_FAILURE_TYPE_MEMCPY };
+
+	libcerror_error_t *error            = NULL;
+	size_t uncompressed_data_size       = 0;
+	int attempts                        = 0;
+	int data_index                      = 0;
+	int result                          = 0;
+	int triggered                       = 0;
+	int type_index                      = 0;
+
+	for( data_index = 0;
+	     data_index < 5;
+	     data_index++ )
+	{
+		for( type_index = 0;
+		     type_index < 3;
+		     type_index++ )
+		{
+			for( attempts = 0;
+			     attempts < 64;
+			     attempts++ )
+			{
+				uncompressed_data_size = 128;
+
+				gzipf_test_set_attempts_before_fail(
+				 failure_types[ type_index ],
+				 attempts );
+
+				if( data_index < 3 )
+				{
+					result = libgzipf_deflate_decompress(
+					          compressed_data[ data_index ],
+					          compressed_data_sizes[ data_index ],
+					          uncompressed_data,
+					          &uncompressed_data_size,
+					          &error );
+				}
+				else
+				{
+					result = libgzipf_deflate_decompress_zlib(
+					          compressed_data[ data_index ],
+					          compressed_data_sizes[ data_index ],
+					          uncompressed_data,
+					          &uncompressed_data_size,
+					          &error );
+				}
+				triggered = ( gzipf_test_set_attempts_before_fail(
+				               failure_types[ type_index ],
+				               -1 ) == -1 );
+
+				if( result == -1 )
+				{
+					GZIPF_TEST_ASSERT_EQUAL_INT(
+					 "triggered",
+					 triggered,
+					 1 );
+
+					GZIPF_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+
+					libcerror_error_free(
+					 &error );
+				}
+				else
+				{
+					GZIPF_TEST_ASSERT_EQUAL_SIZE(
+					 "uncompressed_data_size",
+					 uncompressed_data_size,
+					 expected_data_sizes[ data_index ] );
+
+					result = memory_compare(
+					          uncompressed_data,
+					          expected_data[ data_index ],
+					          uncompressed_data_size );
+
+					GZIPF_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 0 );
+				}
+				if( triggered == 0 )
+				{
+					break;
+				}
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_GZIPF_TEST_MEMORY ) */
+
+/* Tests the libgzipf_deflate_calculate_adler32 function with sums that require a second reduction
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_deflate_calculate_adler32_reductions(
+     void )
+{
+	static uint8_t data[ 5552 ];
+
+	/* Initial value, data size and expected checksum
+	 */
+	uint32_t test_values[ 5 ][ 3 ] = {
+		{ 0x000065afUL, 5552, 0xa0710149UL },
+		{ 0x00006474UL, 5552, 0xef4c000eUL },
+		{ 0x0f330001UL, 5552, 0x00d19b8cUL },
+		{ 0x00009c63UL, 100, 0xc1a2000eUL },
+		{ 0x58380001UL, 100, 0x000e639dUL } };
+
+	libcerror_error_t *error = NULL;
+	void *memset_result      = NULL;
+	uint32_t checksum        = 0;
+	int result               = 0;
+	int value_index          = 0;
+
+	memset_result = memory_set(
+	                 data,
+	                 0xff,
+	                 5552 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	for( value_index = 0;
+	     value_index < 5;
+	     value_index++ )
+	{
+		result = libgzipf_deflate_calculate_adler32(
+		          &checksum,
+		          data,
+		          (size_t) test_values[ value_index ][ 1 ],
+		          test_values[ value_index ][ 0 ],
+		          &error );
+
+		GZIPF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		GZIPF_TEST_ASSERT_EQUAL_UINT32(
+		 "checksum",
+		 checksum,
+		 test_values[ value_index ][ 2 ] );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 
 /* The main program
@@ -3794,6 +4231,22 @@ int main(
 	GZIPF_TEST_RUN(
 	 "libgzipf_deflate_decompress_zlib",
 	 gzipf_test_deflate_decompress_zlib );
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_deflate_decompress_damaged_data",
+	 gzipf_test_deflate_decompress_damaged_data );
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_deflate_decompress_failures",
+	 gzipf_test_deflate_decompress_failures );
+
+#endif
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_deflate_calculate_adler32_reductions",
+	 gzipf_test_deflate_calculate_adler32_reductions );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 

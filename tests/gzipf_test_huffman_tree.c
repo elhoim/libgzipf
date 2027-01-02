@@ -32,6 +32,7 @@
 #include "gzipf_test_libcnotify.h"
 #include "gzipf_test_macros.h"
 #include "gzipf_test_memory.h"
+#include "gzipf_test_rwlock.h"
 #include "gzipf_test_unused.h"
 
 #include "../libgzipf/libgzipf_bit_stream.h"
@@ -935,6 +936,367 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libgzipf_huffman_tree functions with invalid values and failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int gzipf_test_huffman_tree_invalid_values(
+     void )
+{
+	uint8_t data[ 4 ]                     = { 0xff, 0xff, 0xff, 0xff };
+	uint8_t code_sizes[ 3 ]               = { 1, 1, 1 };
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+	int failure_types[ 2 ]                = {
+		GZIPF_TEST_FAILURE_TYPE_MALLOC,
+		GZIPF_TEST_FAILURE_TYPE_MEMSET };
+#endif
+
+	libcerror_error_t *error              = NULL;
+	libgzipf_bit_stream_t *bit_stream     = NULL;
+	libgzipf_huffman_tree_t *huffman_tree = NULL;
+	uint16_t symbol                       = 0;
+	int result                            = 0;
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+	int attempts                          = 0;
+	int triggered                         = 0;
+	int type_index                        = 0;
+#endif
+
+	/* Test error cases of initialize
+	 */
+	result = libgzipf_huffman_tree_initialize(
+	          &huffman_tree,
+	          1025,
+	          15,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "huffman_tree",
+	 huffman_tree );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_huffman_tree_initialize(
+	          &huffman_tree,
+	          3,
+	          33,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "huffman_tree",
+	 huffman_tree );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test build with a tree that has a maximum code size of 0
+	 */
+	result = libgzipf_huffman_tree_initialize(
+	          &huffman_tree,
+	          3,
+	          0,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_huffman_tree_build(
+	          huffman_tree,
+	          code_sizes,
+	          3,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_huffman_tree_free(
+	          &huffman_tree,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_huffman_tree_initialize(
+	          &huffman_tree,
+	          3,
+	          15,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test build with over-subscribed code sizes
+	 */
+	result = libgzipf_huffman_tree_build(
+	          huffman_tree,
+	          code_sizes,
+	          3,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test build with a code size that exceeds the maximum
+	 */
+	code_sizes[ 2 ] = 16;
+
+	result = libgzipf_huffman_tree_build(
+	          huffman_tree,
+	          code_sizes,
+	          3,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test build without codes
+	 */
+	code_sizes[ 0 ] = 0;
+	code_sizes[ 1 ] = 0;
+	code_sizes[ 2 ] = 0;
+
+	result = libgzipf_huffman_tree_build(
+	          huffman_tree,
+	          code_sizes,
+	          3,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	GZIPF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test retrieving a symbol with a code that is not in the tree
+	 */
+	result = libgzipf_bit_stream_initialize(
+	          &bit_stream,
+	          data,
+	          4,
+	          0,
+	          LIBGZIPF_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_huffman_tree_get_symbol_from_bit_stream(
+	          huffman_tree,
+	          bit_stream,
+	          &symbol,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_huffman_tree_get_symbol_from_bit_stream(
+	          huffman_tree,
+	          bit_stream,
+	          NULL,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	GZIPF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libgzipf_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libgzipf_huffman_tree_free(
+	          &huffman_tree,
+	          &error );
+
+	GZIPF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_GZIPF_TEST_MEMORY )
+
+	/* Test libgzipf_huffman_tree_initialize and build with malloc and memset failing
+	 */
+	code_sizes[ 0 ] = 1;
+	code_sizes[ 1 ] = 2;
+	code_sizes[ 2 ] = 2;
+
+	for( type_index = 0;
+	     type_index < 2;
+	     type_index++ )
+	{
+		for( attempts = 0;
+		     attempts < 16;
+		     attempts++ )
+		{
+			gzipf_test_set_attempts_before_fail(
+			 failure_types[ type_index ],
+			 attempts );
+
+			result = libgzipf_huffman_tree_initialize(
+			          &huffman_tree,
+			          3,
+			          15,
+			          &error );
+
+			if( result == 1 )
+			{
+				result = libgzipf_huffman_tree_build(
+				          huffman_tree,
+				          code_sizes,
+				          3,
+				          &error );
+			}
+			else
+			{
+				GZIPF_TEST_ASSERT_IS_NULL(
+				 "huffman_tree",
+				 huffman_tree );
+			}
+			triggered = ( gzipf_test_set_attempts_before_fail(
+			               failure_types[ type_index ],
+			               -1 ) == -1 );
+
+			if( triggered == 0 )
+			{
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			if( result != 1 )
+			{
+				GZIPF_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				GZIPF_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libgzipf_huffman_tree_free(
+			          &huffman_tree,
+			          &error );
+
+			GZIPF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( triggered == 0 )
+			{
+				break;
+			}
+		}
+	}
+#endif /* defined( HAVE_GZIPF_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bit_stream != NULL )
+	{
+		libgzipf_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	if( huffman_tree != NULL )
+	{
+		libgzipf_huffman_tree_free(
+		 &huffman_tree,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 
 /* The main program
@@ -969,6 +1331,10 @@ int main(
 	GZIPF_TEST_RUN(
 	 "libgzipf_huffman_tree_get_symbol_from_bit_stream",
 	 gzipf_test_huffman_tree_get_symbol_from_bit_stream );
+
+	GZIPF_TEST_RUN(
+	 "libgzipf_huffman_tree_invalid_values",
+	 gzipf_test_huffman_tree_invalid_values );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBGZIPF_DLL_IMPORT ) */
 
